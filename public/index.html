@@ -3,10 +3,10 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>OpenSCAD Playground</title>
+    <title>Luís Henrique Space - SCAD</title>
     <meta name="description" content="OpenSCAD Playground: edit .scad models and render them to STL from the browser (WebAssembly build OpenSCAD, with Monaco editor and STL Viewer)">
 
-    <link rel="icon" href="favicon.ico">
+    <link rel="icon" href="image.ico">
     <link rel="apple-touch-icon" href="logo192.png">
     <!-- https://developers.google.com/web/fundamentals/web-app-manifest/ -->
     <link rel="manifest" href="manifest.json">
@@ -32,7 +32,7 @@
 
     <!-- <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/3.5.0/model-viewer.min.js" defer></script> -->
     <script type="module" src="./model-viewer.min.js" defer></script>
-    
+
     <!-- <script src="https://cdnjs.cloudflare.com/ajax/libs/BrowserFS/2.0.0/browserfs.min.js" defer></script> -->
     <script src="./browserfs.min.js" defer></script>
 
@@ -118,6 +118,86 @@
       }
 
       .github-fork-ribbon:before { background-color: #333; }
+
+
+
+
+      #root .flex.flex-column div .p-tabmenu-nav.p-rese {
+        padding: 0;
+      }
+      
+      #root .flex.flex-column .p-progressbar {
+        position: absolute;
+        width: 100%;
+        bottom: 0;
+        margin: 0 !important;
+        z-index: 9999;
+        background: transparent;
+      } 
+      #root .flex.flex-column .flex.flex-row.gap-1 button {
+        padding: 0;
+      }
+      #root .flex.flex-column .flex.flex-row.gap-1 {
+        bottom: 5px;
+        right: 5px;
+      }
+      #root .flex.flex-column div:has(.p-tabmenu.p-component),
+      #root .flex.flex-column .flex.flex-row.gap-1,
+      #root .flex.flex-column div .flex.flex-row {
+        position: absolute;
+        z-index: 9999;
+      }
+
+      
+      #root .flex.flex-column div .flex.flex-row .flex.flex-row.gap-1 input {
+        height: 20px;
+      }
+      #root .flex.flex-column div .flex.flex-row .flex.flex-row.gap-1 {
+        top: 0;
+      }
+      
+      #root .flex.flex-column div .flex.flex-row .p-button.p-component.p-button-icon-only {
+        height: 30px;
+        width: 25px;
+      }
+
+      .p-tabmenu .p-tabmenu-nav {
+        background: transparent;
+        border: none;
+      }
+      .p-tabmenu-nav.p-reset .p-menuitem-link,
+      #root .flex.flex-column div .flex.flex-row {
+        margin: 0 !important;
+        padding: 0 !important;
+      }
+
+      #LHS {
+        position: absolute;
+        top: 0;
+        right: 90px;
+        z-index: 99999;
+        margin: 3px;
+
+      }
+      #orcamento,
+      #cordofundo,
+      #canvasefeito {
+        border: none;
+
+        background: #6366f1;
+        border-radius: 5px;
+        color: white;
+
+        cursor: pointer;
+      }
+      #cordofundo {
+        height: 20px;
+        width: 20px;
+      }
+      #canvasefeito::placeholder {
+        color: white;
+        opacity: .7;
+      }
     </style>
   </head>
   <body>
@@ -125,14 +205,113 @@
       <source src="complete.wav" type="audio/wav">
       Your browser does not support the audio element.
     </audio>
-    <a target="_blank" class="github-fork-ribbon"
-       href="https://github.com/openscad/openscad-playground"
-       data-ribbon="Fork me on GitHub"
-       title="Fork me on GitHub">
-       Fork me on GitHub
-    </a>
+
+    <div id="LHS">
+      <input type="color" id="cordofundo" value="#ffffff">
+      <input type="text" id="canvasefeito" placeholder="filtros: sepia(.5) drop-shadow(2px 4px 6px black)">
+      <button id="orcamento">Orçamento 🔗</button>
+      <script>
+        orcamento.addEventListener("click", ()=>{
+          const text = document.querySelector(".editor-panel >:last-child").innerText.split('METALOMLIST:"')[1].split("Geometries in cache")[0].replaceAll("ECHO","\nECHO");
+
+          open("https://tools.luishenrique.space/metalon?overwrite="+encodeURI(text));
+        });
+        cordofundo.addEventListener("input", function(){
+          document.body.style.background = this.value;
+        });
+        canvasefeito.addEventListener("input", function(){
+          document.querySelector(".main-viewer").style.filter = this.value;
+        });
+      </script>
+    </div>
 
     <noscript>You need to enable JavaScript to run the OpenSCAD Playground.</noscript>
     <div id="root"></div>
   </body>
+
+  <script src="https://cdn.socket.io/4.7.1/socket.io.min.js"></script>
+  <script>
+  
+    const socket = io("http://localhost:3001");
+
+    const setValue = (str) => monaco.editor.getEditors()[0].setValue(str);
+
+    function getScadImports(scadContent) {
+      const regex = /^(?!\s*\/\/)\s*(include|use)\s*<([^>]+)>\s*;?/gm;
+      const result = [];
+      let match;
+      
+      while ((match = regex.exec(scadContent)) !== null) {
+        result.push({
+          type: match[1],
+          path: match[2],
+          str: match[0],   
+          start: match.index,
+          end: match.index + match[0].length
+        });
+      }
+      
+      return result;
+    }
+
+    let libs = [];
+    const formatScad = async (str, basePath="") => {
+      let imports = getScadImports(str);
+
+      let aux = "";
+        
+      for (let i of imports) {
+        // resolve path relativo ao basePath
+        const resolvedPath = basePath ? basePath + "/" + i.path : i.path;
+
+        // verifica se já importamos esse arquivo
+        let query = libs.find(e => e.resolvedPath === resolvedPath);
+        if (!query) {
+          libs.push(Object.assign({}, i, { resolvedPath }));
+          query = libs.at(-1);
+        }
+
+        if(!query.placed) {
+          const req = await getFile(resolvedPath);
+          const newBase = resolvedPath.substring(0, resolvedPath.lastIndexOf("/"));
+          query.data = await formatScad(req?.data || "", newBase);
+        }
+
+        str = str.replace(i.str, query.placed ? 
+          `/* already imported ${query.path} */\n` :
+          `// import "${query.resolvedPath}"\n${query.data}`
+        );
+
+        query.placed = true;
+      }
+
+      return str;
+    }
+
+    socket.on("file-change", async (e) => {
+      const { path, data } = e;
+      
+      if(path.endsWith(".scad")){
+        libs = [];
+        let out = await formatScad(data.content);
+
+        setValue(out);
+        
+      }
+    });   
+    
+    const getFile = async (path) => {
+      const res = await fetch("http://localhost:3001/get", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ path })
+      });
+
+      if(!res.ok) return console.warn("Aquivo não encontrado: ", path);
+
+      const text = await res.json();      
+
+      return text;
+    }
+  </script>
 </html>

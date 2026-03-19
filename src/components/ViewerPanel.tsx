@@ -211,7 +211,7 @@ export default function ViewerPanel({className, style}: {className?: string, sty
           opacity: loaded ? 1 : 0,
           position: 'absolute',
           width: '100%',
-          height: '100%',
+          height: '100%'
         }}
         camera-orbit={originalOrbit}
         interaction-prompt={interactionPrompt}

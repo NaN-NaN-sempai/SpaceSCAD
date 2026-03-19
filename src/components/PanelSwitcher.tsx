@@ -13,11 +13,11 @@ export default function PanelSwitcher() {
   const state = model.state;
 
   const singleTargets: {id: SingleLayoutComponentId, icon: string, label: string}[] = [
-    { id: 'editor', icon: 'pi pi-pencil', label: 'Edit' },
-    { id: 'viewer', icon: 'pi pi-box', label: 'View' },
+    { id: 'editor', icon: 'pi pi-pencil', label: '' },
+    { id: 'viewer', icon: 'pi pi-box', label: '' },
   ];
   if ((state.parameterSet?.parameters?.length ?? 0) > 0) {
-    singleTargets.push({ id: 'customizer', icon: 'pi pi-sliders-h', label: 'Customize' });
+    singleTargets.push({ id: 'customizer', icon: 'pi pi-sliders-h', label: '' });
   }
   const multiTargets = singleTargets;
 
@@ -32,7 +32,7 @@ export default function PanelSwitcher() {
           ?   <div className='flex flex-row gap-1' style={{
             justifyContent: 'center',
             flex: 1,
-            margin: '5px'
+            margin: '5px',
           }}>
                 {multiTargets.map(({icon, label, id}) => 
                   <ToggleButton
@@ -46,6 +46,7 @@ export default function PanelSwitcher() {
                     />
                   )}
               </div>
+
           :   <>
                 <TabMenu
                   activeIndex={singleTargets.map(t => t.id).indexOf(state.view.layout.focus)}
